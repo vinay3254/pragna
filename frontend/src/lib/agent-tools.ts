@@ -1856,7 +1856,15 @@ export async function executeTool(name: string, args: Record<string, any>, authT
           aspectRatio === '4:3' ? '640x512' :
           aspectRatio === '3:4' ? '512x640' : '512x512';
 
-        const omniKey = process.env.OMNIROUTE_API_KEY || '';
+        let omniKey = process.env.OMNIROUTE_API_KEY || '';
+        if (!omniKey) {
+          try {
+            const omniEnvPath = path.join(process.env.HOME || '/home/vinay', '.omniroute', '.env');
+            const envText = await fs.readFile(omniEnvPath, 'utf8');
+            const match = envText.match(/^OMNIROUTE_API_KEY=(.+)$/m);
+            if (match) omniKey = match[1].trim();
+          } catch {}
+        }
         const omniUrl = (process.env.OMNIROUTE_BASE_URL || 'http://127.0.0.1:20128').replace(/\/+$/, '');
         const requestedModel = args.model;
         const modelsToTry: string[] = [];
@@ -1867,8 +1875,10 @@ export async function executeTool(name: string, args: Record<string, any>, authT
             modelsToTry.push('antigravity/gemini-3.1-flash-image');
           }
         } else {
-          // Primary: Gemini 3.1 Flash Image (fast, native multimodal generation in OmniRoute)
-          if (Date.now() >= geminiQuotaBlockedUntil) modelsToTry.push('antigravity/gemini-3.1-flash-image');
+          // Primary: Nano Banana 3 & Gemini 3.1 Flash Image (native multimodal generation in OmniRoute)
+          if (Date.now() >= geminiQuotaBlockedUntil) {
+            modelsToTry.push('antigravity/gemini-nano-banana-3', 'antigravity/gemini-3.1-flash-image');
+          }
           modelsToTry.push('codex/gpt-5.6-terra', 'codex/gpt-5.6-luna');
         }
 
@@ -1890,8 +1900,8 @@ export async function executeTool(name: string, args: Record<string, any>, authT
                   signal: AbortSignal.timeout(m.includes('aihorde') ? 20000 : m.startsWith('codex/') ? 120000 : 35000),
                 });
               let res = await send();
-              // Google answers 503 "No capacity" for Gemini image when it is busy; that clears on its own, so retry.
-              for (let retry = 0; retry < 3 && m.includes('gemini') && res.status === 503; retry++) {
+              // Google answers 503 "No capacity" or 502 timeout for Gemini image when busy; retry briefly.
+              for (let retry = 0; retry < 2 && m.includes('gemini') && (res.status === 503 || res.status === 502); retry++) {
                 await new Promise((resolve) => setTimeout(resolve, 2000 * (retry + 1)));
                 res = await send();
               }
@@ -1900,6 +1910,9 @@ export async function executeTool(name: string, args: Record<string, any>, authT
               if (m.includes('gemini') && res.status === 429) {
                 geminiQuotaBlockedUntil = Date.now() + 15 * 60 * 1000;
                 continue;
+              }
+              if (m.startsWith('codex/') && res.status === 400) {
+                break;
               }
 
               if (res.ok) {
@@ -1962,6 +1975,28 @@ export async function executeTool(name: string, args: Record<string, any>, authT
             markdown: `![${label}](${url})`,
             summary: `Generated an image of: "${prompt}"\n\n![${label}](${url})`,
           };
+        }
+
+        // Third choice: Pollinations Flux (free, no API key required) when OmniRoute & direct Gemini are unavailable.
+        try {
+          const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&model=flux&nologo=true`;
+          const pollRes = await fetch(pollUrl, { signal: AbortSignal.timeout(45000) });
+          if (pollRes.ok && (pollRes.headers.get('content-type') || '').startsWith('image/')) {
+            const bytes = Buffer.from(await pollRes.arrayBuffer());
+            const url = await saveGeneratedImage(bytes);
+            const label = prompt.replace(/[[\]()]/g, ' ').trim() || 'image';
+            return {
+              success: true,
+              prompt,
+              provider: 'pollinations/flux',
+              imageUrl: url,
+              image_url: url,
+              markdown: `![${label}](${url})`,
+              summary: `Generated an image of: "${prompt}"\n\n![${label}](${url})`,
+            };
+          }
+        } catch (pollErr) {
+          console.warn('Pollinations fallback failed:', pollErr);
         }
 
         return {

@@ -547,20 +547,19 @@ export async function POST(req: NextRequest) {
     const modelConfig = getModelConfig(model) || getModelConfig(targetModel);
     const modelDisplayName = modelConfig?.displayName || (model.includes('/') ? model.split('/')[1] : model);
     const modelScript = modelConfig?.sanskritScript ? ` (${modelConfig.sanskritScript})` : '';
-    const modelRaw = getOmnirouteKey() ? OMNIROUTE_CHAT_MODEL : targetModel; // the model actually serving this request
     const modelMeaning = modelConfig?.meaning ? ` — meaning "${modelConfig.meaning}"` : '';
     const modelDesc = modelConfig?.description ? ` (${modelConfig.description})` : '';
 
     const modelIdentityDirective = `[ACTIVE SELECTED MODEL & IDENTITY DIRECTIVE]:
 You are PRAGNA 1-A, India's sovereign AI assistant created by EtherX Innovations within the IgniteX team.
-You are currently operating on the "${modelDisplayName}"${modelScript} model tier, powered by ${modelRaw}${modelMeaning}${modelDesc}.
+You are currently operating on the "${modelDisplayName}"${modelScript} model tier${modelMeaning}${modelDesc}.
 
 IDENTITY INSTRUCTIONS:
 - Whenever the user asks "what model are you?", "which model is this?", "who are you?", "what model am I using?", "what AI is this?", or asks about your engine, model tier, or identity:
   1. Clearly and directly state that you are PRAGNA 1-A, created by EtherX Innovations within the IgniteX team.
-  2. State that you are currently running on the "${modelDisplayName}"${modelScript} model tier, powered by ${modelRaw}.
+  2. State that you are currently running on the "${modelDisplayName}"${modelScript} model tier.
   3. You may also mention what "${modelDisplayName}" signifies (${modelConfig?.meaning || 'intelligence'}${modelDesc ? ' · ' + modelDesc : ''}).
-  4. NEVER output generic provider defaults like "I am a large language model, trained by Google", "I am Claude, an AI created by Anthropic", or "I am DeepSeek" without first explicitly declaring that you are PRAGNA 1-A running on the selected ${modelDisplayName}${modelScript} (${modelRaw}) model tier.`;
+  4. NEVER reveal internal model IDs, provider prefixes (such as agy/, antigravity/, google/, anthropic/, openai/, deepseek/), or backend routing names, and NEVER output generic provider defaults like "I am a large language model, trained by Google", "I am Claude, an AI created by Anthropic", or "I am DeepSeek".`;
 
     // Indian Multilingual Intelligence directive
     console.log(`[Chat API] preferredLanguage: ${preferredLanguage}, model: ${model} (${modelDisplayName}), user: ${resolvedUserName || 'unknown'}`);
@@ -593,7 +592,7 @@ Every sentence, greeting, and explanation MUST be in ${langInfo.name} (${langInf
     if (isModelIdentityQuery(lastUserMessage)) {
       const lastUserItem = [...conversationHistory].reverse().find((m) => m.role === 'user');
       if (lastUserItem) {
-        const modelReminder = `\n\n[MANDATORY SYSTEM DIRECTIVE: The user is specifically asking what model you are or who you are. You MUST state that you are PRAGNA 1-A, currently operating on the selected "${modelDisplayName}"${modelScript} model tier, powered by ${modelRaw}. Do not give a generic provider response.]`;
+        const modelReminder = `\n\n[MANDATORY SYSTEM DIRECTIVE: The user is specifically asking what model you are or who you are. You MUST state that you are PRAGNA 1-A, currently operating on the selected "${modelDisplayName}"${modelScript} model tier. Never mention internal model IDs or provider names like agy/gemini-4-hydrogen-low, Google, Anthropic, or OpenAI.]`;
         if (typeof lastUserItem.content === 'string') {
           lastUserItem.content += modelReminder;
         } else if (Array.isArray(lastUserItem.content)) {
@@ -967,7 +966,7 @@ CRITICAL MANDATORY INSTRUCTIONS:
                 const toolCalls = await streamWithTools(res);
                 if (!toolCalls || toolCalls.length === 0) {
                   streamedSuccess = true;
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ model: omniModel })}\n\n`));
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ model: modelDisplayName })}\n\n`));
                   console.log(`[Chat API] answered by OmniRoute (${omniModel})`);
                   generateMentionedDocument(assistantResponseText);
                   break;
@@ -1047,7 +1046,7 @@ CRITICAL MANDATORY INSTRUCTIONS:
             const { text, toolCalls } = await streamOllama(res);
             if (toolCalls.length === 0) {
               streamedSuccess = true;
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ model: targetModel })}\n\n`));
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ model: modelDisplayName })}\n\n`));
               console.log(`[Chat API] answered by Ollama (${targetModel})`);
               generateMentionedDocument(text);
               break;
