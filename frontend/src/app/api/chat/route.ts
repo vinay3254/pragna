@@ -262,8 +262,8 @@ function getOmnirouteKey(): string {
   return process.env.OMNIROUTE_API_KEY || '';
 }
 
-// Gemini 3.8 Flash serves every OmniRoute chat. Low effort skips its slow default thinking.
-const OMNIROUTE_CHAT_MODEL = 'antigravity/gemini-3.8-flash-tiered';
+// Gemini 4 Hydrogen Low serves every OmniRoute chat. Low effort skips slow default thinking.
+const OMNIROUTE_CHAT_MODEL = 'agy/gemini-4-hydrogen-low';
 const OMNIROUTE_REASONING_EFFORT = 'low';
 
 function getBackendOllamaKeys(): string[] {

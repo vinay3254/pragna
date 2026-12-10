@@ -33,8 +33,8 @@ class Settings(BaseSettings):
     omniroute_base_url: str = "http://127.0.0.1:20128"
     omniroute_api_key: str | None = None
     # Balanced design defaults; deployments can opt back into high reasoning.
-    design_model: str = "antigravity/gemini-3.8-flash-tiered"
-    design_plan_model: str = "antigravity/gemini-3.8-flash-tiered"
+    design_model: str = "agy/gemini-4-hydrogen-low"
+    design_plan_model: str = "agy/gemini-4-hydrogen-low"
     design_fallback_model: str = ""
     ollama_local_url: str = "http://localhost:11434"
     ollama_local_model: str = "gemma3"
